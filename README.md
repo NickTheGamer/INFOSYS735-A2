@@ -1,0 +1,46 @@
+# INFOSYS735 A2: AnyGroupLLC on AWS
+
+Learner Lab build of our AnyGroupLLC architecture: a 2-AZ, three-tier web store (public ALB → web ASG → internal ALB → app ASG → RDS), plus a serverless order feature (Lambda → DynamoDB).
+
+The production design (3 AZs, ap-southeast-6) is in the A2 diagram. This repo is the scaled-down prototype in us-east-1.
+
+## Layout
+
+| Folder | Contents |
+|---|---|
+| `templates/` | CloudFormation templates: `network`, `data`, `app`, `feature` |
+| `site/` | Mock store: static web page and app-tier API |
+| `scripts/` | Deploy, teardown and cost-check scripts |
+| `docs/` | Build guides and the demo script |
+
+## Workflow
+
+1. Build or change something (console, or edit a template).
+2. If built in the console, generate a template with **CloudFormation → IaC generator** and save it in `templates/`.
+3. Commit and push from your laptop.
+4. In CloudShell: `git pull`, then `./scripts/deploy.sh <stack>`.
+5. End of session: `./scripts/teardown.sh` (or at least `./scripts/whats-running.sh` and stop what is costing money).
+
+Templates are the master copy. If you change something in the console, update the template too.
+
+## CloudShell setup (once per lab)
+
+```bash
+ssh-keygen -t ed25519            # press Enter at each prompt
+cat ~/.ssh/id_ed25519.pub        # copy this
+```
+
+GitHub → repo **Settings → Deploy keys → Add deploy key** → paste, leave "Allow write access" unticked. Then:
+
+```bash
+git clone git@github.com:NickTheGamer/INFOSYS735-A2.git
+cd INFOSYS735-A2
+```
+
+## Rules
+
+- Region **us-east-1** only. Use **LabRole** / **LabInstanceProfile**; the lab cannot create IAM roles.
+- Tag everything `Project = anygroup-a2` and name it `anygroup-...` (see `docs/01-network-console-build.md`).
+- Never commit AWS credentials (the keys under "AWS Details" in Learner Lab).
+- Max 9 EC2 instances at once in the lab. Keep ASG maximums within that.
+- Tear down or stop resources at the end of each session. ALBs, NAT Gateways, RDS and public IPs bill while idle.

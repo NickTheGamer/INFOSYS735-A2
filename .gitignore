@@ -1,0 +1,22 @@
+# AWS credentials and keys: never commit
+.aws/
+credentials
+*.pem
+*.ppk
+.env
+.env.*
+
+# Build output
+build/
+*.zip
+packaged-*.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
