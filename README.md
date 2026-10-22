@@ -19,9 +19,17 @@ The production design (3 AZs, ap-southeast-6) is in the A2 diagram. This repo is
 2. If built in the console, generate a template with **CloudFormation → IaC generator** and save it in `templates/`.
 3. Commit and push from your laptop.
 4. In CloudShell: `git pull`, then `./scripts/deploy.sh <stack>`.
-5. End of session: `./scripts/teardown.sh` (or at least `./scripts/whats-running.sh` and stop what is costing money).
+5. End of session: `./scripts/teardown.sh`. It lists console edits and console-created resources in the VPC, asks once, deletes them, then deletes the stacks.
 
-Templates are the master copy. If you change something in the console, update the template too.
+Templates are the master copy. Console changes not saved into a template are lost at teardown.
+
+| Command | Does |
+|---|---|
+| `./scripts/teardown.sh --dry-run` | Shows what would be deleted, deletes nothing |
+| `./scripts/teardown.sh` | Deletes all stacks, plus console-made resources in the stack VPC |
+| `./scripts/teardown.sh app` | Deletes one stack |
+| `./scripts/teardown.sh --vpc vpc-123` | Empties and deletes a VPC that no stack manages (e.g. a console build) |
+| `./scripts/whats-running.sh` | Lists anything still costing money |
 
 ## CloudShell setup (once per lab)
 

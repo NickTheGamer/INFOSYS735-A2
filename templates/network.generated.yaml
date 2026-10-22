@@ -1,0 +1,1414 @@
+---
+Metadata:
+  AWSToolsMetrics:
+    IaC_Generator: "arn:aws:cloudformation:us-east-1:960206604911:generatedTemplate/1e5e9c02-0544-47c7-8cce-8a358d56f0c3"
+Resources:
+  EC2SubnetJf:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: true
+      EnableDns64: false
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      AvailabilityZoneId: "use1-az5"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1f"
+      CidrBlock: "172.31.64.0/20"
+      Ipv6Native: false
+      Tags: []
+  EC2SubnetSK:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az6"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1a"
+      CidrBlock: "10.0.21.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "DB Subnet 1"
+        Key: "Name"
+  EC2SecurityGroupDD:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "for public ALB"
+      GroupName: "ALB-sg"
+      VpcId: "vpc-008853a87e19ce81c"
+      SecurityGroupIngress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "tcp"
+        FromPort: 80
+        ToPort: 80
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2SubnetNetworkAclAssociation:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ae7ec879e51afb2d"
+      SubnetId: "subnet-0117b38886967c953"
+  EC2InternetGatewayUU:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::InternetGateway"
+    DeletionPolicy: "Retain"
+    Properties:
+      Tags: []
+  EC2SubnetRd:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az2"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1c"
+      CidrBlock: "10.0.3.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "Public Subnet 3"
+        Key: "Name"
+  EC2SecurityGroupEgressCM:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-068b0942fb05b4dc8"
+  EC2SubnetNetworkAclAssociationTC:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-0cfde61b2225603dd"
+  EC2SecurityGroupEgressBi:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-06bdb948727ffe25f"
+  EC2SubnetNetworkAclAssociationJz:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-05ecf8a1bb3f12459"
+  EC2RouteAj:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      NatGatewayId: "nat-0bd3f9b15af720955"
+      RouteTableId: "rtb-07e2703e3c95a22c1"
+      DestinationCidrBlock: "0.0.0.0/0"
+  EC2SubnetRouteTableAssociationRe:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0ef6582677cbb0ffd"
+      SubnetId: "subnet-0cfde61b2225603dd"
+  EC2PrefixListEQ:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "16.15.156.0/22"
+      - Cidr: "16.15.160.0/19"
+      - Cidr: "16.15.192.0/18"
+      - Cidr: "16.182.0.0/16"
+      - Cidr: "18.34.0.0/19"
+      - Cidr: "18.34.232.0/21"
+      - Cidr: "3.5.0.0/19"
+      - Cidr: "52.216.0.0/15"
+      - Cidr: "54.231.0.0/16"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.s3"
+      Tags: []
+  EC2SubnetNetworkAclAssociationEO:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-0b9971a49c37821fe"
+  EC2SubnetNetworkAclAssociationMV:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-056d9ec5a9b8e30b3"
+  EC2SubnetRouteTableAssociationBN:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0dfa7a4164d334ffc"
+      SubnetId: "subnet-056d9ec5a9b8e30b3"
+  EC2SecurityGroupEgressBS:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-00979d36217973df1"
+  EC2SecurityGroupIngressW1:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupName: "DB-sg"
+      FromPort: 3306
+      SourceSecurityGroupName: "private-sg"
+      ToPort: 3306
+      SourceSecurityGroupOwnerId: "960206604911"
+      IpProtocol: "tcp"
+      SourceSecurityGroupId: "sg-06a89112730b9cda7"
+      GroupId: "sg-00979d36217973df1"
+  EC2SubnetNetworkAclAssociationLa:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-0d4e5f84384f11d3f"
+  EC2InternetGateway:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::InternetGateway"
+    DeletionPolicy: "Retain"
+    Properties:
+      Tags:
+      - Value: "AnyGroupLLC"
+        Key: "Name"
+  EC2SubnetRouteTableAssociation:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0ef6582677cbb0ffd"
+      SubnetId: "subnet-03d72e0dc6ccb1e2f"
+  EC2NetworkAcl:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NetworkAcl"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "Private NACL"
+        Key: "Name"
+  EC2PrefixListDk:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "18.206.107.24/29"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.ec2-instance-connect"
+      Tags: []
+  EC2RouteAJ:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0dfa7a4164d334ffc"
+      DestinationCidrBlock: "10.0.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
+  EC2Subnet:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: true
+      EnableDns64: false
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      AvailabilityZoneId: "use1-az4"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1d"
+      CidrBlock: "172.31.16.0/20"
+      Ipv6Native: false
+      Tags: []
+  EC2SubnetNetworkAclAssociationEd:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ae7ec879e51afb2d"
+      SubnetId: "subnet-05ad966cb4ae737a9"
+  EC2RouteTableBj:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-06a9ea6493d3c2cad"
+  EC2SecurityGroup:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "for database instances"
+      GroupName: "DB-sg"
+      VpcId: "vpc-008853a87e19ce81c"
+      SecurityGroupIngress:
+      - IpProtocol: "tcp"
+        FromPort: 3306
+        SourceSecurityGroupId: "sg-06a89112730b9cda7"
+        ToPort: 3306
+        SourceSecurityGroupOwnerId: "960206604911"
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2EIPAssociationCj:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::EIPAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      PrivateIpAddress: "10.0.1.78"
+      NetworkInterfaceId: "eni-0dacfc8d399f49e9b"
+      EIP:
+        Fn::GetAtt:
+        - "EC2EIP52615113"
+        - "PublicIp"
+      AllocationId: "eipalloc-0cb5a18e170265e8c"
+  EC2RouteIG:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      GatewayId: "igw-0c19df2edc56a88ea"
+      RouteTableId: "rtb-09a260af422039522"
+      DestinationCidrBlock: "0.0.0.0/0"
+  EC2NatGatewayRA:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NatGateway"
+    DeletionPolicy: "Retain"
+    Properties:
+      PrivateIpAddress: "10.0.3.212"
+      ConnectivityType: "public"
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityMode: "zonal"
+      AllocationId: "eipalloc-0b938e41817e8c9f4"
+      SubnetId: "subnet-0cfde61b2225603dd"
+      Tags:
+      - Value: "AZ-c gateway"
+        Key: "Name"
+  EC2EIP3219123158:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::EIP"
+    DeletionPolicy: "Retain"
+    Properties:
+      PublicIpv4Pool: "amazon"
+      Domain: "vpc"
+      Tags: []
+      NetworkBorderGroup: "us-east-1"
+  EC2SecurityGroupIngress:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupName: "public-sg"
+      Description: "only alb can access"
+      FromPort: 80
+      SourceSecurityGroupName: "ALB-sg"
+      ToPort: 80
+      SourceSecurityGroupOwnerId: "960206604911"
+      IpProtocol: "tcp"
+      SourceSecurityGroupId: "sg-06bdb948727ffe25f"
+      GroupId: "sg-01a20aa439f086c76"
+  EC2PrefixListRN:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "2600:1f68:8000::/39"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.us-east-1.ipv6.s3express"
+      Tags: []
+  EC2SubnetRouteTableAssociationX7:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0ef6582677cbb0ffd"
+      SubnetId: "subnet-08f67b1452ad4894f"
+  EC2SubnetAE:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az1"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1b"
+      CidrBlock: "10.0.12.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "Private Subnet 2"
+        Key: "Name"
+  EC2SubnetQW:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az6"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1a"
+      CidrBlock: "10.0.1.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "Public Subnet 1"
+        Key: "Name"
+  EC2PrefixListBL:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "13.124.199.0/24"
+      - Cidr: "130.176.0.0/18"
+      - Cidr: "130.176.128.0/21"
+      - Cidr: "130.176.136.0/23"
+      - Cidr: "130.176.140.0/22"
+      - Cidr: "130.176.144.0/20"
+      - Cidr: "130.176.160.0/19"
+      - Cidr: "130.176.192.0/19"
+      - Cidr: "130.176.64.0/21"
+      - Cidr: "130.176.72.0/22"
+      - Cidr: "130.176.76.0/24"
+      - Cidr: "130.176.78.0/23"
+      - Cidr: "130.176.80.0/22"
+      - Cidr: "130.176.86.0/23"
+      - Cidr: "130.176.88.0/21"
+      - Cidr: "130.176.96.0/19"
+      - Cidr: "15.158.0.0/16"
+      - Cidr: "18.68.0.0/16"
+      - Cidr: "204.246.166.0/24"
+      - Cidr: "205.251.218.0/24"
+      - Cidr: "24.110.128.0/17"
+      - Cidr: "3.172.0.0/18"
+      - Cidr: "3.172.64.0/18"
+      - Cidr: "3.29.57.0/26"
+      - Cidr: "51.74.20.0/24"
+      - Cidr: "51.74.21.0/24"
+      - Cidr: "51.74.22.0/24"
+      - Cidr: "52.46.0.0/18"
+      - Cidr: "52.82.128.0/23"
+      - Cidr: "52.82.134.0/23"
+      - Cidr: "54.182.128.0/20"
+      - Cidr: "54.182.144.0/21"
+      - Cidr: "54.182.154.0/23"
+      - Cidr: "54.182.156.0/22"
+      - Cidr: "54.182.160.0/21"
+      - Cidr: "54.182.172.0/22"
+      - Cidr: "54.182.176.0/21"
+      - Cidr: "54.182.184.0/22"
+      - Cidr: "54.182.188.0/23"
+      - Cidr: "54.182.224.0/21"
+      - Cidr: "54.182.240.0/21"
+      - Cidr: "54.182.248.0/22"
+      - Cidr: "54.239.134.0/23"
+      - Cidr: "54.239.170.0/23"
+      - Cidr: "54.239.204.0/22"
+      - Cidr: "54.239.208.0/21"
+      - Cidr: "64.252.128.0/18"
+      - Cidr: "64.252.64.0/18"
+      - Cidr: "70.132.0.0/18"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.global.cloudfront.origin-facing"
+      Tags: []
+  EC2NatGatewayRM:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NatGateway"
+    DeletionPolicy: "Retain"
+    Properties:
+      PrivateIpAddress: "10.0.2.67"
+      ConnectivityType: "public"
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityMode: "zonal"
+      AllocationId: "eipalloc-01eec095848edf798"
+      SubnetId: "subnet-08f67b1452ad4894f"
+      Tags:
+      - Value: "AZ-b gateway"
+        Key: "Name"
+  EC2PrefixListK0:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "2600:1f60:8000::/39"
+      - Cidr: "2600:1f61:8000::/39"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.us-east-1.ipv6.s3"
+      Tags: []
+  EC2RouteTableSn:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "Private RT 3"
+        Key: "Name"
+  EC2SubnetNetworkAclAssociationEV:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-00fb5e8126468d5c0"
+  EC2PrefixListSd:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "fd00:ec2:80::/64"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.us-east-1.ipv6.vpc-lattice"
+      Tags: []
+  EC2SubnetRouteTableAssociationHU:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0dfa7a4164d334ffc"
+      SubnetId: "subnet-05ecf8a1bb3f12459"
+  EC2SubnetNetworkAclAssociationGD:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ae7ec879e51afb2d"
+      SubnetId: "subnet-0284aabdb251611d7"
+  EC2SecurityGroupEgress:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-06ecd5e024afc4aad"
+  EC2PrefixListKf:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "129.224.0.0/17"
+      - Cidr: "169.254.171.0/24"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.vpc-lattice"
+      Tags: []
+  EC2EIP52615113:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::EIP"
+    DeletionPolicy: "Retain"
+    Properties:
+      PublicIpv4Pool: "amazon"
+      Domain: "vpc"
+      Tags: []
+      NetworkBorderGroup: "us-east-1"
+  EC2SubnetXc:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: true
+      EnableDns64: false
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      AvailabilityZoneId: "use1-az2"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1c"
+      CidrBlock: "172.31.80.0/20"
+      Ipv6Native: false
+      Tags: []
+  EC2VPC:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPC"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrBlock: "10.0.0.0/16"
+      EnableDnsSupport: true
+      InstanceTenancy: "default"
+      EnableDnsHostnames: false
+      Tags:
+      - Value: "AnyGroupLLC"
+        Key: "Name"
+  EC2VPCGatewayAttachmentIGWXR:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPCGatewayAttachment"
+    DeletionPolicy: "Retain"
+    Properties:
+      InternetGatewayId: "igw-0c19df2edc56a88ea"
+      VpcId: "vpc-06a9ea6493d3c2cad"
+  EC2RouteTable:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "Private RT 2"
+        Key: "Name"
+  EC2PrefixListRq:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "2001:3fc6:3c::/47"
+      - Cidr: "2001:3fc6:4::/48"
+      - Cidr: "2001:3fc6:5::/48"
+      - Cidr: "2406:da10:847f:a100::/56"
+      - Cidr: "2406:da11:438:2300::/56"
+      - Cidr: "2406:da12:4b:c200::/56"
+      - Cidr: "2406:da12:8b2e:9c00::/56"
+      - Cidr: "2406:da14:17bd:2f00::/56"
+      - Cidr: "2406:da14:80bb:ea00::/56"
+      - Cidr: "2406:da16:c01:c200::/56"
+      - Cidr: "2406:da18:9fa:1b00::/56"
+      - Cidr: "2406:da19:e19:4a00::/56"
+      - Cidr: "2406:da1a:6df:6c00::/56"
+      - Cidr: "2406:da1b:e7c:ad00::/56"
+      - Cidr: "2406:da1c:787:2b00::/56"
+      - Cidr: "2406:da1c:8d8c:4600::/56"
+      - Cidr: "2406:da1e:705:1600::/56"
+      - Cidr: "2406:da1f:396:9100::/56"
+      - Cidr: "2600:1f11:e79:a800::/56"
+      - Cidr: "2600:1f13:417:4d00::/56"
+      - Cidr: "2600:1f16:1923:3000::/56"
+      - Cidr: "2600:1f17:4356:f100::/56"
+      - Cidr: "2600:1f18:7530:7200::/56"
+      - Cidr: "2600:1f1a:4568:b500::/56"
+      - Cidr: "2600:1f1c:da:600::/56"
+      - Cidr: "2600:1f1e:a7:2300::/56"
+      - Cidr: "2600:9000:1000::/36"
+      - Cidr: "2600:9000:5200::/40"
+      - Cidr: "2600:9000:6000::/36"
+      - Cidr: "2a05:d011:531:1800::/56"
+      - Cidr: "2a05:d012:581:b400::/56"
+      - Cidr: "2a05:d014:1362:b000::/56"
+      - Cidr: "2a05:d016:9ed:de00::/56"
+      - Cidr: "2a05:d018:1a3a:2d00::/56"
+      - Cidr: "2a05:d019:80b:e300::/56"
+      - Cidr: "2a05:d01a:8a9:be00::/56"
+      - Cidr: "2a05:d01c:343:c300::/56"
+      - Cidr: "2a05:d025:e59:fb00::/56"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.global.ipv6.cloudfront.origin-facing"
+      Tags: []
+  EC2SubnetNetworkAclAssociationEs:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-08f67b1452ad4894f"
+  EC2SubnetNetworkAclAssociationWE:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ae7ec879e51afb2d"
+      SubnetId: "subnet-0aa9a600f6dcd18bc"
+  EC2RouteXF:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-01154da03b89dcab3"
+      DestinationCidrBlock: "10.0.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
+  EC2EIPAssociationMK:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::EIPAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      PrivateIpAddress: "10.0.3.212"
+      NetworkInterfaceId: "eni-0ad3306d6650c681d"
+      EIP:
+        Fn::GetAtt:
+        - "EC2EIP32193206107"
+        - "PublicIp"
+      AllocationId: "eipalloc-0b938e41817e8c9f4"
+  EC2RouteTableKI:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "Public RT"
+        Key: "Name"
+  EC2VPCEH:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPC"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrBlock: "172.31.0.0/16"
+      EnableDnsSupport: true
+      InstanceTenancy: "default"
+      EnableDnsHostnames: true
+      Tags: []
+  EC2SubnetXY:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az2"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1c"
+      CidrBlock: "10.0.13.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "Private Subnet 3"
+        Key: "Name"
+  EC2VPCGatewayAttachmentIGW:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPCGatewayAttachment"
+    DeletionPolicy: "Retain"
+    Properties:
+      InternetGatewayId: "igw-0349f7c1331d6cbe1"
+      VpcId: "vpc-008853a87e19ce81c"
+  EC2NetworkAclJS:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NetworkAcl"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "Public NACL"
+        Key: "Name"
+  EC2VPCCidrBlockJ0:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPCCidrBlock"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      CidrBlock: "172.31.0.0/16"
+  EC2PrefixListI7:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "107.152.132.0/23"
+      - Cidr: "107.152.136.0/24"
+      - Cidr: "18.35.0.0/19"
+      - Cidr: "18.35.232.0/21"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.s3express"
+      Tags: []
+  EC2SecurityGroupIngressJr:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupName: "INTALB-sg"
+      FromPort: 80
+      SourceSecurityGroupName: "public-sg"
+      ToPort: 80
+      SourceSecurityGroupOwnerId: "960206604911"
+      IpProtocol: "tcp"
+      SourceSecurityGroupId: "sg-01a20aa439f086c76"
+      GroupId: "sg-068b0942fb05b4dc8"
+  EC2SubnetRouteTableAssociationLz:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-00ba7e6398cecc266"
+      SubnetId: "subnet-031b872cc8874f293"
+  EC2SecurityGroupWs:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "for instances in public subnets"
+      GroupName: "public-sg"
+      VpcId: "vpc-008853a87e19ce81c"
+      SecurityGroupIngress:
+      - IpProtocol: "tcp"
+        Description: "only alb can access"
+        FromPort: 80
+        SourceSecurityGroupId: "sg-06bdb948727ffe25f"
+        ToPort: 80
+        SourceSecurityGroupOwnerId: "960206604911"
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2SubnetVo:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az1"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1b"
+      CidrBlock: "10.0.22.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "DB Subnet 2"
+        Key: "Name"
+  EC2RouteVy:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-07e2703e3c95a22c1"
+      DestinationCidrBlock: "10.0.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
+  EC2SecurityGroupEgressGa:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-01a20aa439f086c76"
+  EC2SubnetNetworkAclAssociationGd:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-03d72e0dc6ccb1e2f"
+  EC2SubnetEt:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: true
+      EnableDns64: false
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      AvailabilityZoneId: "use1-az6"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1a"
+      CidrBlock: "172.31.32.0/20"
+      Ipv6Native: false
+      Tags: []
+  EC2SecurityGroupQ7:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "default VPC security group"
+      GroupName: "default"
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      SecurityGroupIngress:
+      - SourceSecurityGroupId: "sg-0c3fe4d8d18bc9671"
+        IpProtocol: "-1"
+        SourceSecurityGroupOwnerId: "960206604911"
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2PrefixListOo:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "2600:1fbb:8000::/38"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.us-east-1.ipv6.dynamodb"
+      Tags: []
+  EC2SecurityGroupEgressFu:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-0c3fe4d8d18bc9671"
+  EC2SecurityGroupIngressRo:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupName: "default"
+      FromPort: -1
+      SourceSecurityGroupName: "default"
+      ToPort: -1
+      SourceSecurityGroupOwnerId: "960206604911"
+      IpProtocol: "-1"
+      SourceSecurityGroupId: "sg-06ecd5e024afc4aad"
+      GroupId: "sg-06ecd5e024afc4aad"
+  EC2NetworkAclJC:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NetworkAcl"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "DB NACL"
+        Key: "Name"
+  EC2NatGateway:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NatGateway"
+    DeletionPolicy: "Retain"
+    Properties:
+      PrivateIpAddress: "10.0.1.78"
+      ConnectivityType: "public"
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityMode: "zonal"
+      AllocationId: "eipalloc-0cb5a18e170265e8c"
+      SubnetId: "subnet-03d72e0dc6ccb1e2f"
+      Tags:
+      - Value: "AZ-a gateway"
+        Key: "Name"
+  EC2NetworkAclQc:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NetworkAcl"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags: []
+  EC2RouteEv:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      GatewayId: "igw-0349f7c1331d6cbe1"
+      RouteTableId: "rtb-0ef6582677cbb0ffd"
+      DestinationCidrBlock: "0.0.0.0/0"
+  EC2RouteTableIe:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "Private RT 1"
+        Key: "Name"
+  EC2RouteG3:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-09a260af422039522"
+      DestinationCidrBlock: "172.31.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
+  EC2PrefixList:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "3.218.180.0/23"
+      - Cidr: "3.218.182.0/24"
+      - Cidr: "35.71.68.0/23"
+      - Cidr: "35.71.70.0/24"
+      - Cidr: "35.71.76.0/23"
+      - Cidr: "35.71.78.0/24"
+      - Cidr: "52.119.224.0/20"
+      - Cidr: "52.94.0.0/22"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.dynamodb"
+      Tags: []
+  EC2RouteTableXg:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+  EC2PrefixListRC:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "2406:da14:7ff:f800::/56"
+      - Cidr: "2406:da14:fff:f800::/56"
+      - Cidr: "2406:da18:7ff:f800::/56"
+      - Cidr: "2406:da18:fff:f800::/56"
+      - Cidr: "2406:da1c:7ff:f800::/56"
+      - Cidr: "2406:da1c:fff:f800::/56"
+      - Cidr: "2600:1f14:7ff:f800::/56"
+      - Cidr: "2600:1f14:fff:f800::/56"
+      - Cidr: "2600:1f18:3fff:f800::/56"
+      - Cidr: "2600:1f18:7fff:f800::/56"
+      - Cidr: "2600:1f1c:7ff:f800::/56"
+      - Cidr: "2600:1f1c:fff:f800::/56"
+      - Cidr: "2600:1f1e:7ff:f800::/56"
+      - Cidr: "2600:1f1e:fff:f800::/56"
+      - Cidr: "2a05:d018:7ff:f800::/56"
+      - Cidr: "2a05:d018:fff:f800::/56"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.us-east-1.ipv6.route53-healthchecks"
+      Tags: []
+  EC2EIPAssociation:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::EIPAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      PrivateIpAddress: "10.0.2.67"
+      NetworkInterfaceId: "eni-0abb39f3a08018ec7"
+      EIP:
+        Fn::GetAtt:
+        - "EC2EIP3219123158"
+        - "PublicIp"
+      AllocationId: "eipalloc-01eec095848edf798"
+  EC2SubnetRouteTableAssociationG8:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-07e2703e3c95a22c1"
+      SubnetId: "subnet-00fb5e8126468d5c0"
+  EC2SecurityGroupNg:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "for internal backend ALB"
+      GroupName: "INTALB-sg"
+      VpcId: "vpc-008853a87e19ce81c"
+      SecurityGroupIngress:
+      - IpProtocol: "tcp"
+        FromPort: 80
+        SourceSecurityGroupId: "sg-01a20aa439f086c76"
+        ToPort: 80
+        SourceSecurityGroupOwnerId: "960206604911"
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2DHCPOptions:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::DHCPOptions"
+    DeletionPolicy: "Retain"
+    Properties:
+      DomainName: "ec2.internal"
+      DomainNameServers:
+      - "AmazonProvidedDNS"
+      Tags: []
+  EC2Route:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      NatGatewayId: "nat-0c3b781172ee320f3"
+      RouteTableId: "rtb-00ba7e6398cecc266"
+      DestinationCidrBlock: "0.0.0.0/0"
+  EC2SubnetRouteTableAssociationMp:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0e71c176cf661c778"
+      SubnetId: "subnet-0b9971a49c37821fe"
+  EC2VPCCidrBlock:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPCCidrBlock"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      CidrBlock: "10.0.0.0/16"
+  EC2SubnetRouteTableAssociationNQ:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetRouteTableAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0dfa7a4164d334ffc"
+      SubnetId: "subnet-0d4e5f84384f11d3f"
+  EC2SecurityGroupP7:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "default VPC security group"
+      GroupName: "default"
+      VpcId: "vpc-008853a87e19ce81c"
+      SecurityGroupIngress:
+      - SourceSecurityGroupId: "sg-06ecd5e024afc4aad"
+        IpProtocol: "-1"
+        SourceSecurityGroupOwnerId: "960206604911"
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2VPCDHCPOptionsAssociation:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPCDHCPOptionsAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      DhcpOptionsId: "dopt-08184edd613ed0083"
+  EC2VPCDHCPOptionsAssociationYd:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::VPCDHCPOptionsAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      DhcpOptionsId: "dopt-08184edd613ed0083"
+  EC2SubnetMu:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: true
+      EnableDns64: false
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      AvailabilityZoneId: "use1-az3"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1e"
+      CidrBlock: "172.31.48.0/20"
+      Ipv6Native: false
+      Tags: []
+  EC2SubnetNetworkAclAssociationXp:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ae7ec879e51afb2d"
+      SubnetId: "subnet-0a76fb1393dd1f2d5"
+  EC2NetworkAclA1:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::NetworkAcl"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      Tags: []
+  EC2RouteTableID:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::RouteTable"
+    DeletionPolicy: "Retain"
+    Properties:
+      VpcId: "vpc-008853a87e19ce81c"
+      Tags:
+      - Value: "DB RT"
+        Key: "Name"
+  EC2EIP32193206107:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::EIP"
+    DeletionPolicy: "Retain"
+    Properties:
+      PublicIpv4Pool: "amazon"
+      Domain: "vpc"
+      Tags: []
+      NetworkBorderGroup: "us-east-1"
+  EC2SubnetNetworkAclAssociationAh:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ae7ec879e51afb2d"
+      SubnetId: "subnet-00d54e6247c6e2de9"
+  EC2SubnetUK:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az1"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1b"
+      CidrBlock: "10.0.2.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "Public Subnet 2"
+        Key: "Name"
+  EC2SecurityGroupUx:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroup"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupDescription: "for instances in private subnets"
+      GroupName: "private-sg"
+      VpcId: "vpc-008853a87e19ce81c"
+      SecurityGroupIngress:
+      - IpProtocol: "tcp"
+        Description: "only internal ALB"
+        FromPort: 8080
+        SourceSecurityGroupId: "sg-068b0942fb05b4dc8"
+        ToPort: 8080
+        SourceSecurityGroupOwnerId: "960206604911"
+      SecurityGroupEgress:
+      - CidrIp: "0.0.0.0/0"
+        IpProtocol: "-1"
+  EC2SubnetUb:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: true
+      EnableDns64: false
+      VpcId: "vpc-06a9ea6493d3c2cad"
+      AvailabilityZoneId: "use1-az1"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1b"
+      CidrBlock: "172.31.0.0/20"
+      Ipv6Native: false
+      Tags: []
+  EC2SubnetNetworkAclAssociationB1:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SubnetNetworkAclAssociation"
+    DeletionPolicy: "Retain"
+    Properties:
+      NetworkAclId: "acl-0ddef79414180de78"
+      SubnetId: "subnet-031b872cc8874f293"
+  EC2RouteKy:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0e71c176cf661c778"
+      DestinationCidrBlock: "10.0.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
+  EC2SecurityGroupIngressAA:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupName: "default"
+      FromPort: -1
+      SourceSecurityGroupName: "default"
+      ToPort: -1
+      SourceSecurityGroupOwnerId: "960206604911"
+      IpProtocol: "-1"
+      SourceSecurityGroupId: "sg-0c3fe4d8d18bc9671"
+      GroupId: "sg-0c3fe4d8d18bc9671"
+  EC2SubnetLm:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az6"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1a"
+      CidrBlock: "10.0.11.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "Private Subnet 1"
+        Key: "Name"
+  EC2SecurityGroupIngressPq:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      GroupName: "private-sg"
+      Description: "only internal ALB"
+      FromPort: 8080
+      SourceSecurityGroupName: "INTALB-sg"
+      ToPort: 8080
+      SourceSecurityGroupOwnerId: "960206604911"
+      IpProtocol: "tcp"
+      SourceSecurityGroupId: "sg-068b0942fb05b4dc8"
+      GroupId: "sg-06a89112730b9cda7"
+  EC2PrefixListGU:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "2600:1f18:6fe3:8c00::/56"
+      AddressFamily: "IPv6"
+      PrefixListName: "com.amazonaws.us-east-1.ipv6.ec2-instance-connect"
+      Tags: []
+  EC2PrefixListWo:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "3.2.16.0/20"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.global.groundstation"
+      Tags: []
+  EC2SubnetLB:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Subnet"
+    DeletionPolicy: "Retain"
+    Properties:
+      MapPublicIpOnLaunch: false
+      EnableDns64: false
+      VpcId: "vpc-008853a87e19ce81c"
+      AvailabilityZoneId: "use1-az2"
+      PrivateDnsNameOptionsOnLaunch:
+        EnableResourceNameDnsARecord: false
+        HostnameType: "ip-name"
+        EnableResourceNameDnsAAAARecord: false
+      AvailabilityZone: "us-east-1c"
+      CidrBlock: "10.0.23.0/24"
+      Ipv6Native: false
+      Tags:
+      - Value: "DB Subnet 3"
+        Key: "Name"
+  EC2RouteLH:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      NatGatewayId: "nat-02268bb63b174f353"
+      RouteTableId: "rtb-0e71c176cf661c778"
+      DestinationCidrBlock: "0.0.0.0/0"
+  EC2PrefixListVy:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "54.88.99.219/32"
+      - Cidr: "98.87.107.53/32"
+      - Cidr: "98.88.67.111/32"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.secretsmanager-managed-external-secrets"
+      Tags: []
+  EC2SecurityGroupEgressLW:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupEgress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      IpProtocol: "-1"
+      FromPort: -1
+      ToPort: -1
+      GroupId: "sg-06a89112730b9cda7"
+  EC2PrefixListWV:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::PrefixList"
+    DeletionPolicy: "Retain"
+    Properties:
+      Entries:
+      - Cidr: "107.23.255.0/26"
+      - Cidr: "15.177.0.0/18"
+      - Cidr: "176.34.159.192/26"
+      - Cidr: "177.71.207.128/26"
+      - Cidr: "54.183.255.128/26"
+      - Cidr: "54.228.16.0/26"
+      - Cidr: "54.232.40.64/26"
+      - Cidr: "54.241.32.64/26"
+      - Cidr: "54.243.31.192/26"
+      - Cidr: "54.244.52.192/26"
+      - Cidr: "54.245.168.0/26"
+      - Cidr: "54.248.220.0/26"
+      - Cidr: "54.250.253.192/26"
+      - Cidr: "54.251.31.128/26"
+      - Cidr: "54.252.254.192/26"
+      - Cidr: "54.252.79.128/26"
+      - Cidr: "54.255.254.192/26"
+      AddressFamily: "IPv4"
+      PrefixListName: "com.amazonaws.us-east-1.route53-healthchecks"
+      Tags: []
+  EC2SecurityGroupIngressY2:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::SecurityGroupIngress"
+    DeletionPolicy: "Retain"
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      GroupName: "ALB-sg"
+      IpProtocol: "tcp"
+      FromPort: 80
+      ToPort: 80
+      GroupId: "sg-06bdb948727ffe25f"
+  EC2RouteTC:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-00ba7e6398cecc266"
+      DestinationCidrBlock: "10.0.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
+  EC2RouteL8:
+    UpdateReplacePolicy: "Retain"
+    Type: "AWS::EC2::Route"
+    DeletionPolicy: "Retain"
+    Properties:
+      RouteTableId: "rtb-0ef6582677cbb0ffd"
+      DestinationCidrBlock: "10.0.0.0/16"
+      GatewayId: "local"
+      VpcEndpointId: "local"
