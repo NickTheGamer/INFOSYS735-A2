@@ -268,7 +268,20 @@ sweep_vpc() {
 }
 
 # ------------------------------------------------------------------ stack helpers
-stack_exists() { aws_ cloudformation describe-stacks --stack-name "$1" >/dev/null 2>&1; }
+# True if the stack exists. Stops on any other AWS error (e.g. expired lab credentials)
+# rather than reporting the stack as missing.
+stack_exists() {
+  local out
+  if out=$(aws_ cloudformation describe-stacks --stack-name "$1" 2>&1 >/dev/null); then
+    return 0
+  fi
+  if grep -q "does not exist" <<<"$out"; then
+    return 1
+  fi
+  echo "AWS error while checking $1:" >&2
+  echo "$out" >&2
+  exit 1
+}
 
 drift_report() {
   local name=$1 id status lines
