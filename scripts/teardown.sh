@@ -26,6 +26,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run) DRY_RUN=1 ;;
     --vpc) VPC_MODE="${2:?--vpc needs a VPC ID}"; shift ;;
     -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -*) echo "Unknown option: $1 (did you mean --vpc or --dry-run?)" >&2; exit 1 ;;
     *) requested+=("$1") ;;
   esac
   shift
@@ -133,6 +134,7 @@ collect_vpc() {
     [[ -n "$id" && "$owner" == "None" ]] && IGWS+=("$id")
   done < <(aws_ ec2 describe-internet-gateways --filters "Name=attachment.vpc-id,Values=$v" \
     --query "InternetGateways[].[InternetGatewayId,$TAGQ]" --output text)
+  return 0  # a false [[ ]] && ... as the last command would otherwise end the script under set -e
 }
 
 swept_count() {
@@ -164,6 +166,7 @@ report_sweep() {
   show "Route tables" "${RTS[@]}"
   show "Network ACLs" "${NACLS[@]}"
   show "Internet gateways" "${IGWS[@]}"
+  return 0  # a false [[ ]] && ... as the last command would otherwise end the script under set -e
 }
 
 # ------------------------------------------------------------------ deletion (dependency order)
@@ -265,6 +268,7 @@ sweep_vpc() {
     retry aws_ ec2 detach-internet-gateway --internet-gateway-id "$id" --vpc-id "$v"
     aws_ ec2 delete-internet-gateway --internet-gateway-id "$id"
   done
+  return 0  # a false [[ ]] && ... as the last command would otherwise end the script under set -e
 }
 
 # ------------------------------------------------------------------ stack helpers
