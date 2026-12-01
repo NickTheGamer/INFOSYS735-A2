@@ -1,58 +1,55 @@
-# INFOSYS735 A2: AnyGroupLLC on AWS
+# AnyGroupLLC: AWS Cloud Migration
 
-Learner Lab implementation of proposed AnyGroupLLC AWS migration : a 3-AZ, two-tier web store (public ALB → web ASG → internal ALB → app ASG → RDS), plus a serverless stock feature (Lambda → DynamoDB).
+A highly available, three-tier AWS architecture for a case-study online retailer, designed to a client brief and deployed as a working prototype with CloudFormation.
 
-This repo is the scaled-down prototype in us-east-1 due to Learner Lab limitations on EC2 instances and strict IAM roles.
+![Production architecture](docs/architecture.png)
+*Full production design. The prototype in this repo deploys a scaled-down version (see About).*
 
-## Layout
+## Architecture
 
-| Folder | Contents |
+The prototype deploys the core of the design across three availability zones:
+
+- **Network:** VPC with public, private app and isolated database subnets in each AZ, NAT gateways, network ACLs per tier and an S3 gateway endpoint
+- **Web tier:** internet-facing Application Load Balancer in front of an auto scaling group of Apache/PHP web servers
+- **App tier:** internal Application Load Balancer in front of an auto scaling group of PHP API servers
+- **Scaling:** CPU-based step scaling on both tiers, with CloudWatch alarms and SNS notifications
+- **Data tier:** primary and standby MariaDB instances with replication, credentials in Secrets Manager, and product images in an encrypted S3 bucket that moves to Glacier after 30 days
+- **Stock feature:** a Lambda function, run every 5 minutes, that forecasts when items will run out from recent sales, stores the forecasts in DynamoDB and sends low-stock alerts through SNS
+
+## Security & Monitoring
+
+- **Layered network controls:** security groups chained tier to tier (public ALB → web → internal ALB → app → database), network ACLs per tier, and database subnets with no route to the internet
+- **Web application firewall:** AWS WAF on the public load balancer with per-IP rate limiting, AWS's IP reputation list and common rule set
+- **Threat detection and auditing:** GuardDuty, CloudTrail logging to CloudWatch, and VPC Flow Logs capturing all traffic
+- **Security alerting:** CloudWatch alarms on WAF blocks, rejected traffic and unauthorised API calls, sent to a dedicated security SNS topic
+- **Data protection:** encrypted S3 bucket with all public access blocked, and database credentials generated and stored in Secrets Manager
+
+## Repository Layout
+
+| Path | Contents |
 |---|---|
-| `templates/` | CloudFormation Yaml template files: `network`, `data`, `app`, `feature` |
+| `templates/network.yaml` | VPC, subnets, routing, NAT gateways, network ACLs, security groups, flow logs |
+| `templates/data.yaml` | Encrypted S3 bucket for catalogue images |
+| `templates/app.yaml` | Load balancers, web and app auto scaling groups, database, WAF, stock Lambda, alarms |
+| `templates/feature.yaml` | Security monitoring: CloudTrail, GuardDuty and security alarms |
 | `scripts/` | Deploy, teardown and cost-check scripts |
-| `docs/` | Build guides and the demo script |
-| `images`| Images for S3 and Site hosting in deployment (sourced from Unsplash) |
+| `docs/` | Network build guide and architecture diagram |
+| `images/` | Product images for the store's S3 bucket (sourced from Unsplash) |
 
-## Workflow
+## Deploy & Teardown
 
-1. Build or change something (console, or edit a template).
-2. If built in the console, generate a template with **CloudFormation → IaC generator** and save it in `templates/`.
-3. Commit and push from your laptop.
-4. In CloudShell: `git pull`, then `./scripts/deploy.sh <stack>`.
-5. End of session: `./scripts/teardown.sh`. It lists console edits and console-created resources in the VPC, asks once, deletes them, then deletes the stacks.
-
-Templates are the master copy. Console changes not saved into a template are lost at teardown.
-
-| Command | Does |
-|---|---|
-| `./scripts/teardown.sh --dry-run` | Shows what would be deleted, deletes nothing |
-| `./scripts/teardown.sh` | Deletes all stacks, plus console-made resources in the stack VPC |
-| `./scripts/teardown.sh app` | Deletes one stack |
-| `./scripts/teardown.sh --vpc vpc-123` | Empties and deletes a VPC that no stack manages (e.g. a console build) |
-| `./scripts/whats-running.sh` | Lists anything still costing money |
-
-## CloudShell setup (once per lab)
+Built for AWS Academy Learner Lab and run from CloudShell in `us-east-1`.
 
 ```bash
-ssh-keygen -t ed25519            # press Enter at each prompt
-cat ~/.ssh/id_ed25519.pub        # copy this
+./scripts/deploy.sh              # deploy all stacks in order: network, data, app, feature
+./scripts/deploy.sh app          # deploy a single stack
+./scripts/teardown.sh --dry-run  # show what would be deleted
+./scripts/teardown.sh            # delete all stacks in reverse order
+./scripts/whats-running.sh       # list anything still costing money
 ```
 
-GitHub → repo **Settings → Deploy keys → Add deploy key** → paste, leave "Allow write access" unticked. Then:
+## About
 
-```bash
-git clone git@github.com:NickTheGamer/INFOSYS735-A2.git
-cd INFOSYS735-A2
-```
+Group project for INFOSYS735 Cloud Computing Architecture, University of Auckland, 2026. The diagram is the full production design, including CloudFront, Shield Advanced, Multi-AZ RDS and disaster recovery to Sydney. Learner Lab restrictions meant the deployed prototype is scaled down, runs in `us-east-1` and hosts the database on EC2 instead of RDS.
 
-## Rules
-
-- Region **us-east-1** only. Use **LabRole** / **LabInstanceProfile**; the lab cannot create IAM roles.
-- Tag everything `Project = anygroup-a2` and name it `anygroup-...` (see `docs/01-network-console-build.md`).
-- Never commit AWS credentials (the keys under "AWS Details" in Learner Lab).
-- Max 9 EC2 instances at once in the lab. Keep ASG maximums within that.
-- Tear down or stop resources at the end of each session. ALBs, NAT Gateways, RDS and public IPs bill while idle.
-
-## Contributors
-- Nicholas Coetzee
-- Karanbir Singh
+Group members: Nicholas Coetzee, Karanbir Singh, Ibrahim Waheed
