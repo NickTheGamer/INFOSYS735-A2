@@ -1,0 +1,125 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  AnyGroupLLC A2 security monitoring (kept separate: if the Learner Lab blocks CloudTrail or GuardDuty, only this stack fails).
+  CloudTrail -> CloudWatch Logs, GuardDuty, and CloudWatch alarms (WAF blocks, rejected traffic from VPC Flow Logs, unauthorised API calls)
+  that email the security team through their own SNS topic. Shield Standard is automatic; Shield Advanced (~US$3k/month) is not deployed.
+
+Parameters:
+  NetworkStack: { Type: String, Default: anygroup-network }
+  SecurityEmail: { Type: String, Default: "" }
+  EnableCloudTrail: { Type: String, Default: "true", AllowedValues: ["true", "false"] }
+  EnableGuardDuty: { Type: String, Default: "true", AllowedValues: ["true", "false"] }
+
+Conditions:
+  UseTrail: !Equals [!Ref EnableCloudTrail, "true"]
+  UseGD: !Equals [!Ref EnableGuardDuty, "true"]
+
+Resources:
+  SecurityTopic:
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: AnyGroupLLC security alerts }
+  SecuritySubscription:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref SecurityTopic, Protocol: email, Endpoint: !Ref SecurityEmail }
+
+  TrailBucket:
+    Type: AWS::S3::Bucket
+    Condition: UseTrail
+    Properties:
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration: { Rules: [{ Id: expire-90d, Status: Enabled, ExpirationInDays: 90 }] }
+  TrailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: UseTrail
+    Properties:
+      Bucket: !Ref TrailBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Sid: AclCheck, Effect: Allow, Principal: { Service: cloudtrail.amazonaws.com }, Action: "s3:GetBucketAcl", Resource: !GetAtt TrailBucket.Arn }
+          - Sid: Write
+            Effect: Allow
+            Principal: { Service: cloudtrail.amazonaws.com }
+            Action: "s3:PutObject"
+            Resource: !Sub "${TrailBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition: { StringEquals: { "s3:x-amz-acl": bucket-owner-full-control } }
+  TrailLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: UseTrail
+    Properties: { RetentionInDays: 14 }
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Condition: UseTrail
+    DependsOn: TrailBucketPolicy
+    Properties:
+      IsLogging: true
+      S3BucketName: !Ref TrailBucket
+      IncludeGlobalServiceEvents: true
+      EnableLogFileValidation: true
+      CloudWatchLogsLogGroupArn: !GetAtt TrailLogGroup.Arn
+      CloudWatchLogsRoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+  UnauthorizedFilter:
+    Type: AWS::Logs::MetricFilter
+    Condition: UseTrail
+    Properties:
+      LogGroupName: !Ref TrailLogGroup
+      FilterPattern: '{ ($.errorCode = "*UnauthorizedOperation") || ($.errorCode = "AccessDenied*") }'
+      MetricTransformations: [{ MetricValue: "1", MetricNamespace: AnyGroupSecurity, MetricName: UnauthorizedApiCalls }]
+  UnauthorizedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: UseTrail
+    Properties:
+      AlarmDescription: 5+ denied API calls in 5 minutes (CloudTrail)
+      Namespace: AnyGroupSecurity
+      MetricName: UnauthorizedApiCalls
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SecurityTopic]
+
+  RejectedTrafficFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: { "Fn::ImportValue": !Sub "${NetworkStack}-FlowLogGroupName" }
+      FilterPattern: "[v, acct, eni, src, dst, sport, dport, proto, pkts, bytes, ws, we, action=REJECT, status]"
+      MetricTransformations: [{ MetricValue: "1", MetricNamespace: AnyGroupSecurity, MetricName: RejectedConnections }]
+  RejectedTrafficAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: 200+ connections rejected by SGs/NACLs in 5 minutes (scanning or misconfiguration; VPC Flow Logs)
+      Namespace: AnyGroupSecurity
+      MetricName: RejectedConnections
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 200
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SecurityTopic]
+
+  WafBlockedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: WAF blocked 20+ requests in 5 minutes (rate limit, IP reputation or common rules)
+      Namespace: AWS/WAFV2
+      MetricName: BlockedRequests
+      Dimensions: [{ Name: WebACL, Value: anygroup-web-acl }, { Name: Region, Value: !Ref "AWS::Region" }, { Name: Rule, Value: ALL }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 20
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SecurityTopic]
+
+  GuardDuty:
+    Type: AWS::GuardDuty::Detector
+    Condition: UseGD
+    Properties: { Enable: true }
+
+Outputs:
+  SecurityTopicArn: { Value: !Ref SecurityTopic }

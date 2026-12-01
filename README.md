@@ -1,17 +1,17 @@
 # INFOSYS735 A2: AnyGroupLLC on AWS
 
-Learner Lab build of our AnyGroupLLC architecture: a 2-AZ, three-tier web store (public ALB → web ASG → internal ALB → app ASG → RDS), plus a serverless order feature (Lambda → DynamoDB).
+Learner Lab implementation of proposed AnyGroupLLC AWS migration : a 3-AZ, two-tier web store (public ALB → web ASG → internal ALB → app ASG → RDS), plus a serverless stock feature (Lambda → DynamoDB).
 
-The production design (3 AZs, ap-southeast-6) is in the A2 diagram. This repo is the scaled-down prototype in us-east-1.
+This repo is the scaled-down prototype in us-east-1 due to Learner Lab limitations on EC2 instances and strict IAM roles.
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `templates/` | CloudFormation templates: `network`, `data`, `app`, `feature` |
-| `site/` | Mock store: static web page and app-tier API |
+| `templates/` | CloudFormation Yaml template files: `network`, `data`, `app`, `feature` |
 | `scripts/` | Deploy, teardown and cost-check scripts |
 | `docs/` | Build guides and the demo script |
+| `images`| Images for S3 and Site hosting in deployment (sourced from Unsplash) |
 
 ## Workflow
 
@@ -52,3 +52,7 @@ cd INFOSYS735-A2
 - Never commit AWS credentials (the keys under "AWS Details" in Learner Lab).
 - Max 9 EC2 instances at once in the lab. Keep ASG maximums within that.
 - Tear down or stop resources at the end of each session. ALBs, NAT Gateways, RDS and public IPs bill while idle.
+
+## Contributors
+- Nicholas Coetzee
+- Karanbir Singh

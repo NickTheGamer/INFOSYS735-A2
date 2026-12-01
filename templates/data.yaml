@@ -1,0 +1,28 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  AnyGroupLLC A2 data stack: persistent S3 bucket that outlives app redeploys (Retain).
+  Catalogue images: S3 Standard -> Glacier Flexible Retrieval directly.
+
+Parameters:
+  CatalogueBucketName: { Type: String, Default: anygroupllc-catalogueimages }
+
+Resources:
+  CatalogueBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref CatalogueBucketName
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          - Id: standard-to-glacier-30d
+            Status: Enabled
+            Transitions:
+              - StorageClass: GLACIER
+                TransitionInDays: 30
+      Tags: [{ Key: Project, Value: anygroup-a2 }]
+
+Outputs:
+  CatalogueBucketName: { Value: !Ref CatalogueBucket }

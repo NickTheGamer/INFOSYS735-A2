@@ -1,0 +1,918 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+
+
+Parameters:
+  NetworkStack: { Type: String, Default: anygroup-network }
+  AmiId: { Type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>", Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 }
+  InstanceType: { Type: String, Default: t3.micro }       
+  DBInstanceType: { Type: String, Default: t3.micro }     
+  ImageBucket: { Type: String, Default: anygroupllc-catalogueimages }   
+  AlertEmail: { Type: String, Default: "" }                           
+  HostedZoneId: { Type: String, Default: "" }                         
+  RecordName: { Type: String, Default: "" }                           
+  WebMin: { Type: Number, Default: 2 }
+  WebMax: { Type: Number, Default: 3 }
+  AppMin: { Type: Number, Default: 2 }
+  AppMax: { Type: Number, Default: 3 }
+  DBPrimaryIp: { Type: String, Default: 10.0.21.10 }      
+  DBStandbyIp: { Type: String, Default: 10.0.22.10 }      
+  Timezone: { Type: String, Default: Pacific/Auckland }   
+  ForecastHorizonDays: { Type: Number, Default: 7 }       
+  EnableWAF: { Type: String, Default: "true", AllowedValues: ["true", "false"] }
+  WafRateLimit: { Type: Number, Default: 1000 }           
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasDomain: !And [!Not [!Equals [!Ref HostedZoneId, ""]], !Not [!Equals [!Ref RecordName, ""]]]
+  UseWAF: !Equals [!Ref EnableWAF, "true"]
+
+Resources:
+  
+  WebSelfIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: { "Fn::ImportValue": !Sub "${NetworkStack}-PublicSecurityGroupId" }
+      SourceSecurityGroupId: { "Fn::ImportValue": !Sub "${NetworkStack}-PublicSecurityGroupId" }
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      Description: web servers to each other
+  DBReplicationIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: { "Fn::ImportValue": !Sub "${NetworkStack}-DBSecurityGroupId" }
+      SourceSecurityGroupId: { "Fn::ImportValue": !Sub "${NetworkStack}-DBSecurityGroupId" }
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      Description: primary and standby DB nodes (replication + peer health checks)
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: stock forecast Lambda (outbound only)
+      VpcId: { "Fn::ImportValue": !Sub "${NetworkStack}-VpcId" }
+      Tags: [{ Key: Name, Value: anygroup-lambda-sg }]
+  LambdaToInternalALB:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: { "Fn::ImportValue": !Sub "${NetworkStack}-IntALBSecurityGroupId" }
+      SourceSecurityGroupId: !Ref LambdaSecurityGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      Description: forecast Lambda reads sales through the internal ALB (never touches the DB directly)
+
+  
+  WebALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      Subnets: !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-PublicSubnets" }]
+      SecurityGroups: [{ "Fn::ImportValue": !Sub "${NetworkStack}-ALBSecurityGroupId" }]
+  WebTG:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: { "Fn::ImportValue": !Sub "${NetworkStack}-VpcId" }
+      Port: 80
+      Protocol: HTTP
+      HealthCheckPath: /health.php
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: "30" }]
+  WebListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref WebALB
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{ Type: forward, TargetGroupArn: !Ref WebTG }]
+
+  WebACL:
+    Type: AWS::WAFv2::WebACL
+    Condition: UseWAF
+    Properties:
+      Name: anygroup-web-acl
+      Scope: REGIONAL
+      DefaultAction: { Allow: {} }
+      VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: anygroup-web-acl }
+      Rules:
+        - Name: rate-limit-per-ip           
+          Priority: 0
+          Action: { Block: {} }
+          Statement: { RateBasedStatement: { Limit: !Ref WafRateLimit, AggregateKeyType: IP } }
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: rate-limit-per-ip }
+        - Name: aws-ip-reputation
+          Priority: 1
+          OverrideAction: { None: {} }
+          Statement: { ManagedRuleGroupStatement: { VendorName: AWS, Name: AWSManagedRulesAmazonIpReputationList } }
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-ip-reputation }
+        - Name: aws-common-rules
+          Priority: 2
+          OverrideAction: { None: {} }
+          Statement: { ManagedRuleGroupStatement: { VendorName: AWS, Name: AWSManagedRulesCommonRuleSet } }
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: aws-common-rules }
+  WebACLAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Condition: UseWAF
+    Properties:
+      ResourceArn: !Ref WebALB
+      WebACLArn: !GetAtt WebACL.Arn
+
+
+  InternalALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internal
+      Subnets: !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-PrivateSubnets" }]
+      SecurityGroups: [{ "Fn::ImportValue": !Sub "${NetworkStack}-IntALBSecurityGroupId" }]
+  AppTG:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: { "Fn::ImportValue": !Sub "${NetworkStack}-VpcId" }
+      Port: 8080
+      Protocol: HTTP
+      HealthCheckPath: /health.php
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+  InternalListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref InternalALB
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{ Type: forward, TargetGroupArn: !Ref AppTG }]
+
+  
+  AlertTopic:                       
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: AnyGroupLLC infrastructure alerts }
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties: { TopicArn: !Ref AlertTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+  StockAlertTopic:                  
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: AnyGroupLLC stock alerts }
+  StockAlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties: { TopicArn: !Ref StockAlertTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  
+  DBSecret:                         
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: AnyGroupLLC shop DB password (shopapp + repl users)
+      GenerateSecretString: { PasswordLength: 20, ExcludePunctuation: true }
+      Tags: [{ Key: Project, Value: anygroup-a2 }]
+  SecretsEndpointSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secrets Manager endpoint (the DB subnets have no NAT)
+      VpcId: { "Fn::ImportValue": !Sub "${NetworkStack}-VpcId" }
+      SecurityGroupIngress: [{ IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/16 }]
+  SecretsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.secretsmanager"
+      VpcId: { "Fn::ImportValue": !Sub "${NetworkStack}-VpcId" }
+      SubnetIds:
+        - !Select [0, !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-DBSubnets" }]]
+        - !Select [1, !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-DBSubnets" }]]
+      SecurityGroupIds: [!Ref SecretsEndpointSG]
+      PrivateDnsEnabled: true
+
+  DBLT:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: anygroup-db-lt
+      LaunchTemplateData:
+        ImageId: !Ref AmiId
+        InstanceType: !Ref DBInstanceType
+        IamInstanceProfile: { Name: LabInstanceProfile }
+        Monitoring: { Enabled: true }
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            exec > /var/log/dbboot.log 2>&1
+            timedatectl set-timezone ${Timezone}
+            dnf install -y mariadb105-server
+            T=$(curl -sX PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+            MYIP=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/meta-data/local-ipv4)
+            REGION=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/meta-data/placement/region)
+            for i in 1 2 3 4 5 6 7 8; do PW=$(aws secretsmanager get-secret-value --secret-id ${DBSecret} --region $REGION --query SecretString --output text) && [ -n "$PW" ] && break; sleep 15; done
+            if [ "$MYIP" = "${DBPrimaryIp}" ]; then SID=1; PEER=${DBStandbyIp}; else SID=2; PEER=${DBPrimaryIp}; fi
+            cat > /etc/my.cnf.d/zz-ha.cnf <<CNF
+            [mysqld]
+            bind-address=0.0.0.0
+            skip-name-resolve
+            server-id=$SID
+            log-bin=mysql-bin
+            log-slave-updates=1
+            sync_binlog=1
+            innodb_flush_log_at_trx_commit=1
+            read_only=1
+            CNF
+            systemctl enable --now mariadb
+            SEED=0
+            if [ "$SID" = 1 ]; then
+            SEED=1
+            mysql -h $PEER -urepl -p"$PW" --connect-timeout=3 -N -e 'SELECT @@read_only' 2>/dev/null | grep -q '^0$' && SEED=0   # other node is already the live primary: rejoin as its replica
+            fi
+            if [ "$SEED" = 1 ]; then
+            mysql <<'SQL'
+            CREATE DATABASE shop;
+            USE shop;
+            CREATE TABLE inventory (id INT PRIMARY KEY, name VARCHAR(60) NOT NULL, qty INT NOT NULL, price DECIMAL(6,2) NOT NULL, image VARCHAR(60) NOT NULL);
+            CREATE TABLE orders (id INT AUTO_INCREMENT PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE transactions (id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, item_id INT NOT NULL, qty INT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (order_id) REFERENCES orders(id), FOREIGN KEY (item_id) REFERENCES inventory(id));
+            INSERT INTO inventory VALUES (1,'Harvest Bowl',25,18.50,'bowl.jpg'),(2,'Wood-fired Pizza',20,22.00,'pizza.jpg'),(3,'Sourdough Toast',30,12.50,'toast.jpg');
+            SQL
+            mysql <<SQL
+            CREATE USER IF NOT EXISTS 'shopapp'@'10.0.%' IDENTIFIED BY '$PW';
+            GRANT SELECT, INSERT, UPDATE ON shop.* TO 'shopapp'@'10.0.%';
+            CREATE USER IF NOT EXISTS 'repl'@'10.0.%' IDENTIFIED BY '$PW';
+            GRANT REPLICATION SLAVE ON *.* TO 'repl'@'10.0.%';
+            SQL
+            mysql -e 'SET GLOBAL read_only=0'
+            fi
+            cat > /etc/dbctl.env <<ENV
+            SID=$SID
+            PEER=$PEER
+            PW=$PW
+            REGION=$REGION
+            ENV
+            chmod 600 /etc/dbctl.env
+            cat > /usr/local/bin/dbctl.sh <<'CTL'
+            #!/bin/bash
+            # Symmetric DB controller (runs on both nodes). Roles are decided by @@read_only:
+            #   0 = active primary, 1 = replica. Replica promotes itself after 3 failed peer checks (~30 s).
+            export HOME=/tmp
+            mkdir -p /var/lib/dbctl
+            log() { echo "$(date -Is) $*" >> /var/log/dbctl.log; }
+            peer() { mysql -h "$PEER" -urepl -p"$PW" --connect-timeout=3 -N -e "$1" 2>/dev/null; }
+            me() { mysql -N -e "$1" 2>/dev/null; }
+            promote() { log "PROMOTING this node to primary"; me "STOP SLAVE; RESET SLAVE ALL; SET GLOBAL read_only=0"; }
+            follow() {
+              if ! mysql -e 'SHOW SLAVE STATUS\G' 2>/dev/null | grep -q "Master_Host: $PEER"; then
+                log "replicating from $PEER"
+                me "STOP SLAVE; RESET SLAVE ALL; CHANGE MASTER TO MASTER_HOST='$PEER', MASTER_USER='repl', MASTER_PASSWORD='$PW', MASTER_USE_GTID=current_pos; START SLAVE"
+              fi
+            }
+            fails=0; last=0
+            while true; do
+              mine=$(me 'SELECT @@read_only'); theirs=$(peer 'SELECT @@read_only')
+              if [ -n "$theirs" ]; then
+                fails=0; touch /var/lib/dbctl/seen
+                if [ "$mine" = 1 ] && [ "$theirs" = 0 ]; then follow
+                elif [ "$mine" = 1 ] && [ "$theirs" = 1 ] && [ "$SID" = 1 ]; then promote
+                elif [ "$mine" = 0 ] && [ "$theirs" = 0 ]; then log "WARNING both nodes writable (split brain): fix manually"
+                fi
+              else
+                fails=$((fails+1))
+                if [ "$mine" = 1 ] && [ "$fails" -ge 3 ] && [ -f /var/lib/dbctl/seen ]; then promote; fi
+              fi
+              sleep 10
+            done
+            CTL
+            chmod +x /usr/local/bin/dbctl.sh
+            cat > /etc/systemd/system/dbctl.service <<UNIT
+            [Unit]
+            Description=AnyGroupLLC DB failover controller
+            After=mariadb.service
+            [Service]
+            EnvironmentFile=/etc/dbctl.env
+            ExecStart=/usr/local/bin/dbctl.sh
+            Restart=always
+            [Install]
+            WantedBy=multi-user.target
+            UNIT
+            systemctl daemon-reload
+            systemctl enable --now dbctl
+  DBPrimary:
+    Type: AWS::EC2::Instance
+    DependsOn: SecretsEndpoint
+    Properties:
+      LaunchTemplate: { LaunchTemplateId: !Ref DBLT, Version: !GetAtt DBLT.LatestVersionNumber }
+      SubnetId: !Select [0, !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-DBSubnets" }]]
+      PrivateIpAddress: !Ref DBPrimaryIp
+      SecurityGroupIds: [{ "Fn::ImportValue": !Sub "${NetworkStack}-DBSecurityGroupId" }]
+      Tags: [{ Key: Name, Value: anygroup-db-primary }, { Key: Project, Value: anygroup-a2 }]
+  DBStandby:
+    Type: AWS::EC2::Instance
+    DependsOn: [DBPrimary, SecretsEndpoint]
+    Properties:
+      LaunchTemplate: { LaunchTemplateId: !Ref DBLT, Version: !GetAtt DBLT.LatestVersionNumber }
+      SubnetId: !Select [1, !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-DBSubnets" }]]
+      PrivateIpAddress: !Ref DBStandbyIp
+      SecurityGroupIds: [{ "Fn::ImportValue": !Sub "${NetworkStack}-DBSecurityGroupId" }]
+      Tags: [{ Key: Name, Value: anygroup-db-standby }, { Key: Project, Value: anygroup-a2 }]
+
+  AppLT:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: anygroup-app-lt
+      LaunchTemplateData:
+        ImageId: !Ref AmiId
+        InstanceType: !Ref InstanceType
+        IamInstanceProfile: { Name: LabInstanceProfile }
+        SecurityGroupIds: [{ "Fn::ImportValue": !Sub "${NetworkStack}-PrivateSecurityGroupId" }]
+        Monitoring: { Enabled: true }
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            dnf install -y httpd php-fpm php-mysqli php-json php
+            T=$(curl -sX PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+            AZ=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+            ID=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/meta-data/instance-id)
+            echo "<?php \$AZ='$AZ'; \$ID='$ID';" > /var/www/html/meta.php
+            echo ok > /var/www/html/health.php
+            dnf install -y amazon-cloudwatch-agent
+            cat > /opt/aws/amazon-cloudwatch-agent/etc/cw.json <<'CW'
+            {"metrics":{"namespace":"AnyGroup","append_dimensions":{"AutoScalingGroupName":"${!aws:AutoScalingGroupName}"},"metrics_collected":{"mem":{"measurement":["mem_used_percent"]},"disk":{"measurement":["used_percent"],"resources":["/"]}}}}
+            CW
+            /opt/aws/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/cw.json
+            REGION=$(echo $AZ | sed 's/.$//')
+            for i in 1 2 3 4 5 6 7 8; do PW=$(aws secretsmanager get-secret-value --secret-id ${DBSecret} --region $REGION --query SecretString --output text) && [ -n "$PW" ] && break; sleep 15; done
+            echo "<?php \$DBPW='$PW';" > /etc/anygroup-db.php
+            chown root:apache /etc/anygroup-db.php; chmod 640 /etc/anygroup-db.php
+            sed -i 's/^Listen 80$/Listen 8080/' /etc/httpd/conf/httpd.conf
+            cat > /var/www/html/api.php <<'PHP'
+            <?php
+            header('Content-Type: application/json'); include 'meta.php'; include '/etc/anygroup-db.php'; ini_set('display_errors', '0'); mysqli_report(MYSQLI_REPORT_OFF);   // PHP 8.1+ throws on connect failure by default, which broke the standby fallback
+            function pick() { global $DBPW;   // first DB node that answers AND is writable: primary, else the promoted standby
+              foreach (['${DBPrimaryIp}', '${DBStandbyIp}'] as $h) {
+                $m = mysqli_init(); $m->options(MYSQLI_OPT_CONNECT_TIMEOUT, 2);
+                if (@$m->real_connect($h, 'shopapp', $DBPW, 'shop')) {
+                  $r = $m->query('SELECT @@read_only'); if ($r && $r->fetch_row()[0] == 0) return [$m, $h];
+                }
+              }
+              return [null, null];
+            }
+            [$db, $dbhost] = pick();
+            if (!$db) { http_response_code(503); echo json_encode(['msg' => 'Database unavailable']); exit; }
+            mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+            $q = fn($sql) => $db->query($sql)->fetch_all(MYSQLI_ASSOC);
+            if (($_POST['action'] ?? '') === 'order') {   // one order = many items x quantities, all-or-nothing
+              $want = []; foreach ((array)($_POST['q'] ?? []) as $id => $n) { $n = min(99, (int)$n); if ($n > 0) $want[(int)$id] = $n; }
+              if (!$want) { echo json_encode(['ok' => false, 'msg' => 'Choose at least one item.']); exit; }
+              ksort($want); $db->begin_transaction();
+              $db->query('INSERT INTO orders () VALUES ()'); $oid = $db->insert_id;
+              $u = $db->prepare('UPDATE inventory SET qty = qty - ? WHERE id = ? AND qty >= ?');
+              $t = $db->prepare('INSERT INTO transactions (order_id, item_id, qty) VALUES (?, ?, ?)');
+              foreach ($want as $id => $n) {
+                $u->bind_param('iii', $n, $id, $n); $u->execute();
+                if ($u->affected_rows !== 1) { $db->rollback(); echo json_encode(['ok' => false, 'msg' => 'Not enough stock for item ' . $id . '. Order not placed.']); exit; }
+                $t->bind_param('iii', $oid, $id, $n); $t->execute();
+              }
+              $db->commit(); echo json_encode(['ok' => true, 'msg' => 'Order #' . $oid . ' placed.']); exit;
+            }
+            if (($_GET['action'] ?? '') === 'sales') {   // read-only feed for the forecast Lambda
+              $f = $q('SELECT DATE(MIN(created_at)) first_day, CURDATE() today FROM transactions')[0];
+              echo json_encode(['today' => $f['today'], 'first_day' => $f['first_day'],
+                'items' => $q('SELECT id, name, qty stock FROM inventory ORDER BY id'),
+                'daily' => $q('SELECT item_id, DATE(created_at) d, SUM(qty) sold FROM transactions WHERE created_at >= CURDATE() - INTERVAL 6 DAY GROUP BY item_id, d')]);
+              exit;
+            }
+            echo json_encode(['app' => ['az' => $AZ, 'id' => $ID], 'db' => ['host' => $dbhost, 'role' => $dbhost === '${DBPrimaryIp}' ? 'primary' : 'promoted standby'],
+              'items' => $q('SELECT i.id, i.name, i.qty, i.price, i.image, COALESCE(SUM(t.qty),0) sold FROM inventory i LEFT JOIN transactions t ON t.item_id = i.id GROUP BY i.id ORDER BY i.id'),
+              'recent' => $q('SELECT o.id, DATE_FORMAT(o.created_at, "%Y-%m-%d %H:%i") created_at, SUM(t.qty) units, SUM(t.qty*i.price) total FROM orders o JOIN transactions t ON t.order_id = o.id JOIN inventory i ON i.id = t.item_id GROUP BY o.id ORDER BY o.id DESC LIMIT 8'),
+              'tot' => $q('SELECT COUNT(DISTINCT o.id) n, COALESCE(SUM(t.qty*i.price),0) rev FROM orders o JOIN transactions t ON t.order_id = o.id JOIN inventory i ON i.id = t.item_id')[0]]);
+            PHP
+            systemctl enable --now php-fpm httpd
+  AppASG:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn: [DBPrimary, DBStandby]
+    Properties:
+      AutoScalingGroupName: anygroup-app-asg
+      MinSize: !Ref AppMin
+      MaxSize: !Ref AppMax
+      DesiredCapacity: !Ref AppMin
+      VPCZoneIdentifier: !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-PrivateSubnets" }]
+      LaunchTemplate: { LaunchTemplateId: !Ref AppLT, Version: !GetAtt AppLT.LatestVersionNumber }
+      TargetGroupARNs: [!Ref AppTG]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 300
+      MetricsCollection: [{ Granularity: 1Minute }]
+      NotificationConfigurations:
+        - { TopicARN: !Ref AlertTopic, NotificationTypes: ["autoscaling:EC2_INSTANCE_LAUNCH", "autoscaling:EC2_INSTANCE_TERMINATE", "autoscaling:EC2_INSTANCE_LAUNCH_ERROR", "autoscaling:EC2_INSTANCE_TERMINATE_ERROR"] }
+      Tags: [{ Key: Name, Value: anygroup-app, PropagateAtLaunch: true }, { Key: Project, Value: anygroup-a2, PropagateAtLaunch: true }]
+  AppScaleOut:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref AppASG
+      PolicyType: StepScaling
+      AdjustmentType: ChangeInCapacity
+      MetricAggregationType: Average
+      EstimatedInstanceWarmup: 120
+      StepAdjustments:
+        - { MetricIntervalLowerBound: 0, MetricIntervalUpperBound: 25, ScalingAdjustment: 1 }
+        - { MetricIntervalLowerBound: 25, ScalingAdjustment: 2 }
+  AppScaleIn:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref AppASG
+      PolicyType: StepScaling
+      AdjustmentType: ChangeInCapacity
+      MetricAggregationType: Average
+      StepAdjustments:
+        - { MetricIntervalUpperBound: 0, ScalingAdjustment: -1 }
+  AppScaleOutAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: CPU >= 50% for 2 min, add 1-2 instances
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref AppASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 50
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref AppScaleOut]
+  AppScaleInAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: CPU < 25% for 5 min, remove 1 instance (down to the group minimum)
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref AppASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: 25
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: ignore
+      AlarmActions: [!Ref AppScaleIn]
+  AppMemAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: memory >= 80% (CloudWatch agent metric)
+      Namespace: AnyGroup
+      MetricName: mem_used_percent
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref AppASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  WebLT:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: anygroup-web-lt
+      LaunchTemplateData:
+        ImageId: !Ref AmiId
+        InstanceType: !Ref InstanceType
+        IamInstanceProfile: { Name: LabInstanceProfile }
+        Monitoring: { Enabled: true }
+        NetworkInterfaces:
+          - { DeviceIndex: 0, AssociatePublicIpAddress: true, Groups: [{ "Fn::ImportValue": !Sub "${NetworkStack}-PublicSecurityGroupId" }] }
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            dnf install -y httpd php-fpm php-json php
+            T=$(curl -sX PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+            AZ=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+            ID=$(curl -s -H "X-aws-ec2-metadata-token: $T" http://169.254.169.254/latest/meta-data/instance-id)
+            REGION=$(echo $AZ | sed 's/.$//')
+            echo "<?php \$AZ='$AZ'; \$ID='$ID'; \$REGION='$REGION';" > /var/www/html/meta.php
+            echo ok > /var/www/html/health.php
+            dnf install -y amazon-cloudwatch-agent
+            cat > /opt/aws/amazon-cloudwatch-agent/etc/cw.json <<'CW'
+            {"metrics":{"namespace":"AnyGroup","append_dimensions":{"AutoScalingGroupName":"${!aws:AutoScalingGroupName}"},"metrics_collected":{"mem":{"measurement":["mem_used_percent"]},"disk":{"measurement":["used_percent"],"resources":["/"]}}}}
+            CW
+            /opt/aws/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/cw.json
+            mkdir -p /var/www/html/img
+            cat > /usr/local/bin/imgsync.sh <<'SYNC'
+            #!/bin/bash
+            # images live in the private S3 catalogue bucket; sync every 5 min (Glacier-archived objects are skipped with a warning)
+            while true; do HOME=/tmp aws s3 sync s3://${ImageBucket}/ /var/www/html/img/ --region ${AWS::Region} --only-show-errors; sleep 300; done
+            SYNC
+            cat > /etc/systemd/system/imgsync.service <<'UNIT'
+            [Service]
+            ExecStart=/bin/bash /usr/local/bin/imgsync.sh
+            Restart=always
+            [Install]
+            WantedBy=multi-user.target
+            UNIT
+            systemctl daemon-reload && systemctl enable --now imgsync
+            cat > /var/www/html/load.php <<'PHP'
+            <?php // burns CPU on this instance (capped under PHP's 30s CPU limit)
+            $e = microtime(true) + min((int)($_GET['s'] ?? 25), 25); while (microtime(true) < $e) {} echo 'done';
+            PHP
+            cat > /var/www/html/fanout.php <<'PHP'
+            <?php // loads EVERY web instance in the ASG, not just the one the ALB picked
+            include 'meta.php';
+            $cmd = "HOME=/tmp aws ec2 describe-instances --region $REGION --filters Name=tag:aws:autoscaling:groupName,Values=anygroup-web-asg Name=instance-state-name,Values=running --query 'Reservations[].Instances[].PrivateIpAddress' --output text 2>/dev/null";
+            $ips = array_values(array_filter(preg_split('/\s+/', trim((string)shell_exec($cmd))), fn($ip) => filter_var($ip, FILTER_VALIDATE_IP)));
+            if (!$ips) $ips = ['127.0.0.1'];
+            foreach ($ips as $ip) for ($i = 0; $i < 4; $i++) shell_exec("curl -s -m 35 'http://$ip/load.php?s=25' >/dev/null 2>&1 &");
+            header('Content-Type: application/json'); echo json_encode(['loaded' => $ips]);
+            PHP
+            cat > /var/www/html/forecast.php <<'PHP'
+            <?php // runs the stock-forecast Lambda on demand (same code the 5-minute schedule runs)
+            include 'meta.php'; header('Content-Type: application/json');
+            $f = tempnam('/tmp', 'fc');
+            shell_exec("HOME=/tmp aws lambda invoke --function-name anygroup-stock-forecast --region $REGION --cli-binary-format raw-in-base64-out --payload '{\"manual\":true}' $f >/dev/null 2>&1");
+            echo trim((string)file_get_contents($f)) ?: '{"error":"Lambda invoke failed"}'; unlink($f);
+            PHP
+            cat > /var/www/html/index.php <<'PHP'
+            <?php
+            include 'meta.php';
+            $IMG = '/img/';
+            function api($post = null) {
+              $o = ['http' => ['timeout' => 8, 'ignore_errors' => true]];
+              if ($post) $o['http'] += ['method' => 'POST', 'header' => "Content-Type: application/x-www-form-urlencoded\r\n", 'content' => http_build_query($post)];
+              return json_decode(@file_get_contents('http://${InternalALB.DNSName}/api.php', false, stream_context_create($o)), true);
+            }
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') { $r = api(['action' => 'order', 'q' => array_map('intval', (array)($_POST['q'] ?? []))]); header('Location: /?m=' . urlencode($r['msg'] ?? 'App tier unavailable')); exit; }
+            $d = api();
+            if (!$d || !isset($d['items'])) { http_response_code(503); header('Refresh: 10'); exit(($d['msg'] ?? '') === 'Database unavailable' ? 'The database is failing over to the standby. Retrying in 10 seconds...' : 'Cannot reach the app tier through the internal load balancer. Retrying in 10 seconds...'); }
+            $chip = ['a' => '#2b4bd6', 'b' => '#e8590c', 'c' => '#1b8a5a'][substr($AZ, -1)] ?? '#555';
+            $h = fn($s) => htmlspecialchars((string)$s);
+            ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnyGroupLLC</title><style>
+            body{margin:0;font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;background:#f4f6f2;color:#14201c}
+            header{background:#14201c;color:#fff;padding:16px 20px}header div{max-width:1000px;margin:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+            h1{margin:0;font-size:1.6rem;font-weight:800}.chip{background:<?= $chip ?>;border-radius:999px;padding:6px 16px;font-weight:700}.chip small{font-weight:400}
+            main{max-width:1000px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
+            .card,.panel{background:#fff;border:1px solid #dfe3dc;border-radius:12px;overflow:hidden}.panel{padding:16px;margin-top:22px}
+            .card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#e5e8e1}.b{padding:14px 16px;display:grid;gap:6px}
+            .row{display:flex;justify-content:space-between;color:#5b6862}.price{font-size:1.3rem;font-weight:800;color:#14201c}.low{color:#b3261e;font-weight:700}
+            input[type=number]{font:inherit;width:70px;padding:6px;border:1px solid #c9cfc6;border-radius:8px}
+            button{font:inherit;font-weight:700;background:#14201c;color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.4}button.alt{background:none;color:#14201c;border:2px solid #14201c}
+            pre{white-space:pre-wrap;margin:10px 0 0}
+            </style></head><body>
+            <header><div><h1>AnyGroupLLC</h1><div class="chip">Web <?= $h($AZ) ?> <small>(<?= $h($ID) ?>)</small> &rarr; App <?= $h($d['app']['az']) ?> &rarr; DB <?= $h($d['db']['role']) ?> <small>(<?= $h($d['db']['host']) ?>)</small></div></div></header>
+            <main><p><b><?= $h($_GET['m'] ?? '') ?></b></p>
+            <form method="post"><div class="grid">
+            <?php foreach ($d['items'] as $r): ?><div class="card"><img src="<?= $IMG . rawurlencode($r['image']) ?>" alt="<?= $h($r['name']) ?>" loading="lazy"><div class="b">
+            <h2 style="margin:0"><?= $h($r['name']) ?></h2><div class="row"><span class="price">$<?= number_format($r['price'], 2) ?></span><span class="<?= $r['qty'] < 10 ? 'low' : '' ?>"><?= $r['qty'] ?> left</span></div>
+            <div class="row"><span><?= $r['sold'] ?> sold</span><label>Qty <input type="number" name="q[<?= $r['id'] ?>]" value="0" min="0" max="<?= min(99, $r['qty']) ?>" data-p="<?= $r['price'] ?>" oninput="tot()" <?= $r['qty'] < 1 ? 'disabled' : '' ?>></label></div></div></div><?php endforeach; ?></div>
+            <p><button>Place order</button> &nbsp; Order total: $<span id="t">0.00</span></p></form>
+            <div class="panel"><h3 style="margin-top:0">Orders: <?= $d['tot']['n'] ?> placed, $<?= number_format($d['tot']['rev'], 2) ?></h3><ul>
+            <?php foreach ($d['recent'] as $r): ?><li>#<?= $r['id'] ?>: <?= $r['units'] ?> item(s), $<?= number_format($r['total'], 2) ?>, <?= $h($r['created_at']) ?></li><?php endforeach; ?></ul></div>
+            <div class="panel"><h3 style="margin-top:0">Stock forecast</h3><p>The serverless forecast also runs by itself every 5 minutes and emails when an item is projected to run out.</p>
+            <button onclick="fc()">Run forecast now</button><pre id="f"></pre></div>
+            <div class="panel"><h3 style="margin-top:0">Load test</h3><p>Loads every web server for about 4 minutes so the Auto Scaling group adds instances.</p>
+            <button onclick="start()">Apply load to all web servers</button> <button class="alt" onclick="stop()">Stop</button><p id="s"></p></div></main>
+            <script>
+            var t=null,n=0,s=document.getElementById('s');
+            function tot(){var x=0;document.querySelectorAll('input[data-p]').forEach(function(i){x+=i.value*i.dataset.p});document.getElementById('t').textContent=x.toFixed(2)}
+            function fc(){var o=document.getElementById('f');o.textContent='Running...';fetch('/forecast.php').then(function(r){return r.json()}).then(function(d){if(!d.items||!d.items.length){o.textContent=d.message||d.error||'No result';return}
+            o.textContent='Days of sales data used: '+d.days_of_data+' (max 7)\n'+d.items.map(function(i){return i.name+': '+i.stock+' in stock, selling '+i.avg_per_day+'/day, projected '+i.projected_units+' over '+d.horizon_days+' days -> '+(i.will_run_out?'RUNS OUT in ~'+i.days_left+' days'+(i.alert_sent?' (alert sent)':' (already alerted today)'):'OK')}).join('\n')}).catch(function(){o.textContent='Forecast call failed'})}
+            function wave(){fetch('/fanout.php').then(function(r){return r.json()}).then(function(d){s.textContent='Wave '+n+' of 12: loading '+d.loaded.length+' server(s): '+d.loaded.join(', ')}).catch(function(){s.textContent='Wave '+n+' failed'})}
+            function stop(){if(t){clearInterval(t);t=null;s.textContent+=' (stopped)'}}
+            function start(){stop();n=0;var go=function(){n++;wave();if(n>=12)stop()};go();t=setInterval(go,20000)}
+            </script></body></html>
+            PHP
+            systemctl enable --now php-fpm httpd
+  WebASG:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn: AppASG
+    Properties:
+      AutoScalingGroupName: anygroup-web-asg   # fanout.php looks instances up by this name
+      MinSize: !Ref WebMin
+      MaxSize: !Ref WebMax
+      DesiredCapacity: !Ref WebMin
+      VPCZoneIdentifier: !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-PublicSubnets" }]
+      LaunchTemplate: { LaunchTemplateId: !Ref WebLT, Version: !GetAtt WebLT.LatestVersionNumber }
+      TargetGroupARNs: [!Ref WebTG]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 180
+      MetricsCollection: [{ Granularity: 1Minute }]
+      NotificationConfigurations:
+        - { TopicARN: !Ref AlertTopic, NotificationTypes: ["autoscaling:EC2_INSTANCE_LAUNCH", "autoscaling:EC2_INSTANCE_TERMINATE", "autoscaling:EC2_INSTANCE_LAUNCH_ERROR", "autoscaling:EC2_INSTANCE_TERMINATE_ERROR"] }
+      Tags: [{ Key: Name, Value: anygroup-web, PropagateAtLaunch: true }, { Key: Project, Value: anygroup-a2, PropagateAtLaunch: true }]
+  WebScaleOut:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref WebASG
+      PolicyType: StepScaling
+      AdjustmentType: ChangeInCapacity
+      MetricAggregationType: Average
+      EstimatedInstanceWarmup: 120
+      StepAdjustments:
+        - { MetricIntervalLowerBound: 0, MetricIntervalUpperBound: 25, ScalingAdjustment: 1 }
+        - { MetricIntervalLowerBound: 25, ScalingAdjustment: 2 }
+  WebScaleIn:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref WebASG
+      PolicyType: StepScaling
+      AdjustmentType: ChangeInCapacity
+      MetricAggregationType: Average
+      StepAdjustments:
+        - { MetricIntervalUpperBound: 0, ScalingAdjustment: -1 }
+  WebScaleOutAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: CPU >= 40% for 2 min, add 1-2 instances
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref WebASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 40
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref WebScaleOut]
+  WebScaleInAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: CPU < 20% for 5 min, remove 1 instance (down to the group minimum)
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref WebASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: 20
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: ignore
+      AlarmActions: [!Ref WebScaleIn]
+  WebMemAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: memory >= 80% (CloudWatch agent metric)
+      Namespace: AnyGroup
+      MetricName: mem_used_percent
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref WebASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  StockTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: anygroup-stock-alerts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: pk, AttributeType: S }]
+      KeySchema: [{ AttributeName: pk, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+      Tags: [{ Key: Project, Value: anygroup-a2 }]
+  StockForecastFn:
+    Type: AWS::Lambda::Function
+    DependsOn: AppASG
+    Properties:
+      FunctionName: anygroup-stock-forecast
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      Timeout: 30
+      MemorySize: 128
+      VpcConfig:
+        SubnetIds: !Split [",", { "Fn::ImportValue": !Sub "${NetworkStack}-PrivateSubnets" }]
+        SecurityGroupIds: [!Ref LambdaSecurityGroup]
+      Environment:
+        Variables:
+          API_URL: !Sub "http://${InternalALB.DNSName}/api.php"
+          TABLE: !Ref StockTable
+          TOPIC: !Ref StockAlertTopic
+          HORIZON_DAYS: !Ref ForecastHorizonDays
+      Code:
+        ZipFile: |
+          import os, json, time, datetime as dt, urllib.request
+          import boto3
+          ddb = boto3.client('dynamodb'); sns = boto3.client('sns')
+          TABLE, TOPIC, API = os.environ['TABLE'], os.environ['TOPIC'], os.environ['API_URL']
+          HORIZON = int(os.environ.get('HORIZON_DAYS', '7')); WINDOW = 7
+
+          def notify(it, today, rate, days_left, projected, days):
+              key = 'ALERT#%s#%d' % (today, it['id'])       # one alert per item per day
+              try:
+                  ddb.put_item(TableName=TABLE, ConditionExpression='attribute_not_exists(pk)', Item={
+                      'pk': {'S': key}, 'sent_at': {'S': dt.datetime.utcnow().isoformat()}, 'ttl': {'N': str(int(time.time()) + 3 * 86400)}})
+              except ddb.exceptions.ConditionalCheckFailedException:
+                  return False
+              if it['stock'] <= 0:
+                  msg = '%s is OUT OF STOCK.' % it['name']
+              else:
+                  msg = '%s is projected to run out in about %.1f days (around %s).' % (it['name'], days_left, today + dt.timedelta(days=days_left))
+              msg += '\nIn stock: %d. Selling %.1f/day (average over %d day(s) of data). Projected purchases over the next %d days: %d.' % (it['stock'], rate, days, HORIZON, projected)
+              try:
+                  sns.publish(TopicArn=TOPIC, Subject=('AnyGroupLLC stock alert: ' + it['name'])[:99], Message=msg)
+              except Exception:
+                  ddb.delete_item(TableName=TABLE, Key={'pk': {'S': key}})   # let the next run retry
+                  raise
+              return True
+
+          def handler(event, context):
+              with urllib.request.urlopen(API + '?action=sales', timeout=10) as r:
+                  data = json.load(r)
+              if not data.get('first_day'):
+                  return {'message': 'No sales data yet', 'days_of_data': 0, 'items': []}
+              today = dt.date.fromisoformat(data['today'])
+              days = max(1, min(WINDOW, (today - dt.date.fromisoformat(data['first_day'])).days + 1))   # use what we have, up to 7
+              start = today - dt.timedelta(days=days - 1)
+              sold = {}
+              for row in data['daily']:
+                  if dt.date.fromisoformat(row['d']) >= start:
+                      sold[int(row['item_id'])] = sold.get(int(row['item_id']), 0) + int(row['sold'])
+              out = []
+              for it in data['items']:
+                  it = {'id': int(it['id']), 'name': it['name'], 'stock': int(it['stock'])}
+                  rate = sold.get(it['id'], 0) / days
+                  days_left = it['stock'] / rate if rate > 0 else None
+                  projected = round(rate * HORIZON)
+                  runs_out = it['stock'] <= 0 or (days_left is not None and days_left <= HORIZON)
+                  sent = notify(it, today, rate, days_left, projected, days) if runs_out else False
+                  rec = {'id': it['id'], 'name': it['name'], 'stock': it['stock'], 'avg_per_day': round(rate, 2), 'projected_units': projected,
+                         'days_left': None if days_left is None else round(days_left, 1), 'will_run_out': runs_out, 'alert_sent': sent}
+                  ddb.put_item(TableName=TABLE, Item={'pk': {'S': 'FORECAST#%d' % it['id']}, 'name': {'S': it['name']}, 'stock': {'N': str(it['stock'])},
+                      'avg_per_day': {'N': str(rec['avg_per_day'])}, 'projected_units': {'N': str(projected)}, 'will_run_out': {'BOOL': runs_out},
+                      'updated': {'S': dt.datetime.utcnow().isoformat()}})
+                  out.append(rec)
+              res = {'today': str(today), 'days_of_data': days, 'horizon_days': HORIZON, 'items': out}
+              print(json.dumps(res))
+              return res
+  StockScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: run the stock forecast every 5 minutes
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets: [{ Arn: !GetAtt StockForecastFn.Arn, Id: stock-forecast }]
+  StockSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref StockForecastFn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt StockScheduleRule.Arn
+
+  WebCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-web-high-cpu
+      AlarmDescription: Web ASG average CPU >= 70% for 3 minutes
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref WebASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 70
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  AppCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-app-high-cpu
+      AlarmDescription: App ASG average CPU >= 70% for 3 minutes
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: AutoScalingGroupName, Value: !Ref AppASG }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 70
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  WebUnhealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-web-unhealthy-hosts
+      AlarmDescription: Public ALB reports an unhealthy web server
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions: [{ Name: TargetGroup, Value: !GetAtt WebTG.TargetGroupFullName }, { Name: LoadBalancer, Value: !GetAtt WebALB.LoadBalancerFullName }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  AppUnhealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-app-unhealthy-hosts
+      AlarmDescription: Internal ALB reports an unhealthy app server
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions: [{ Name: TargetGroup, Value: !GetAtt AppTG.TargetGroupFullName }, { Name: LoadBalancer, Value: !GetAtt InternalALB.LoadBalancerFullName }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  Alb5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-alb-5xx
+      AlarmDescription: Public ALB returning 5xx errors
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_ELB_5XX_Count
+      Dimensions: [{ Name: LoadBalancer, Value: !GetAtt WebALB.LoadBalancerFullName }]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  DBPrimaryStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-db-primary-status
+      AlarmDescription: Primary DB instance failed status checks or stopped reporting (standby takes over automatically)
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{ Name: InstanceId, Value: !Ref DBPrimary }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  DBStandbyStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-db-standby-status
+      AlarmDescription: Standby DB instance failed status checks or stopped reporting (no failover protection until fixed)
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{ Name: InstanceId, Value: !Ref DBStandby }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  DBCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-db-high-cpu
+      AlarmDescription: Primary DB CPU >= 80% for 5 minutes
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: InstanceId, Value: !Ref DBPrimary }]
+      Statistic: Average
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: 80
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+  ForecastErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: anygroup-forecast-lambda-errors
+      AlarmDescription: Stock forecast Lambda failed (stock alerts may be missing)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref StockForecastFn }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  WebRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref RecordName
+      Type: A
+      AliasTarget: { DNSName: !GetAtt WebALB.DNSName, HostedZoneId: !GetAtt WebALB.CanonicalHostedZoneID, EvaluateTargetHealth: true }
+
+Outputs:
+  WebURL: { Value: !Sub "http://${WebALB.DNSName}" }
+  InternalALBName: { Value: !GetAtt InternalALB.DNSName }
+  SiteName: { Condition: HasDomain, Value: !Sub "http://${RecordName}" }
+  DBPrimaryId: { Value: !Ref DBPrimary }
+  DBStandbyId: { Value: !Ref DBStandby }
+  DBSecretArn: { Value: !Ref DBSecret }
+  StockTableName: { Value: !Ref StockTable }
+  StockForecastFunction: { Value: !Ref StockForecastFn }
+  AlertTopicArn: { Value: !Ref AlertTopic }
+  StockAlertTopicArn: { Value: !Ref StockAlertTopic }
+  WebACLName: { Condition: UseWAF, Value: anygroup-web-acl }
+  RecoveryObjectives: { Value: "AZ failure: ~30-60 s automatic failover to the replicated standby, seconds of replication lag" }

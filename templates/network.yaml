@@ -3,6 +3,7 @@ Description: >
   AnyGroupLLC A2 network: VPC across three AZs with public, private (app) and
   DB subnets, one NAT Gateway per AZ, per-tier route tables and NACLs, and the
   tier-to-tier security group chain. Cleaned from the IaC generator output.
+  Patched for app.yaml: S3 gateway endpoint + DB NACL rules so the DB tier can install packages and write backups to S3.
 
 Parameters:
   AZ1:
@@ -270,7 +271,39 @@ Resources:
       RouteTableId: !Ref DBRouteTable
       SubnetId: !Ref DBSubnet3
 
+  # ---------------------------------------------------------------- S3 gateway endpoint (free; keeps DB-tier S3 traffic off the internet)
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      VpcEndpointType: Gateway
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: [!Ref PrivateRouteTable1, !Ref PrivateRouteTable2, !Ref PrivateRouteTable3, !Ref DBRouteTable]
+
   # ---------------------------------------------------------------- NACLs (stateless, coarse; SGs do the fine-grained control)
+  FlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: { RetentionInDays: 14 }
+  VpcFlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      ResourceId: !Ref VPC
+      ResourceType: VPC
+      TrafficType: ALL
+      LogDestinationType: cloud-watch-logs
+      LogGroupName: !Ref FlowLogGroup
+      DeliverLogsPermissionArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+  DBNaclInEndpoint:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties:
+      NetworkAclId: !Ref DBNetworkAcl
+      RuleNumber: 120
+      Protocol: 6
+      RuleAction: allow
+      Egress: false
+      CidrBlock: 10.0.0.0/16
+      PortRange: { From: 443, To: 443 }
+
   PublicNetworkAcl:
     Type: AWS::EC2::NetworkAcl
     Properties:
@@ -336,6 +369,16 @@ Resources:
       Egress: false
       CidrBlock: 10.0.0.0/16
       PortRange: { From: 80, To: 80 }
+  PrivateNaclInApp:
+      Type: AWS::EC2::NetworkAclEntry
+      Properties:
+        NetworkAclId: !Ref PrivateNetworkAcl
+        RuleNumber: 110
+        Protocol: 6
+        RuleAction: allow
+        Egress: false
+        CidrBlock: 10.0.0.0/16
+        PortRange: { From: 8080, To: 8080 }
 
   PrivateNaclInEphemeral:
     Type: AWS::EC2::NetworkAclEntry
@@ -384,6 +427,29 @@ Resources:
       RuleAction: allow
       Egress: true
       CidrBlock: 10.0.0.0/16
+
+  # S3 access for the DB tier (dnf repo + backups) via the gateway endpoint above; DB route table still has no internet route
+  DBNaclInS3Return:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties:
+      NetworkAclId: !Ref DBNetworkAcl
+      RuleNumber: 110
+      Protocol: 6
+      RuleAction: allow
+      Egress: false
+      CidrBlock: 0.0.0.0/0
+      PortRange: { From: 1024, To: 65535 }
+
+  DBNaclOutHttps:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties:
+      NetworkAclId: !Ref DBNetworkAcl
+      RuleNumber: 110
+      Protocol: 6
+      RuleAction: allow
+      Egress: true
+      CidrBlock: 0.0.0.0/0
+      PortRange: { From: 443, To: 443 }
 
   PublicSubnet1NaclAssociation:
     Type: AWS::EC2::SubnetNetworkAclAssociation
@@ -533,3 +599,6 @@ Outputs:
   DBSecurityGroupId:
     Value: !Ref DBSecurityGroup
     Export: { Name: !Sub "${AWS::StackName}-DBSecurityGroupId" }
+  FlowLogGroupName:
+    Value: !Ref FlowLogGroup
+    Export: { Name: !Sub "${AWS::StackName}-FlowLogGroupName" }
