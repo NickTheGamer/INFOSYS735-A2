@@ -50,6 +50,6 @@ Built for AWS Academy Learner Lab and run from CloudShell in `us-east-1`.
 
 ## About
 
-Group project for INFOSYS735 Cloud Computing Architecture, University of Auckland, 2026. The diagram is the full production design, including CloudFront, Shield Advanced, Multi-AZ RDS and disaster recovery to Sydney. Learner Lab restrictions meant the deployed prototype is scaled down, runs in `us-east-1` and hosts the database on EC2 instead of RDS.
+Group university project in cloud architecture, 2026. The diagram is the full production design, including CloudFront, Shield Advanced, Multi-AZ RDS and disaster recovery to Sydney. Learner Lab restrictions meant the deployed prototype is scaled down, runs in `us-east-1` and hosts the database on EC2 instead of RDS.
 
 Group members: Nicholas Coetzee, Karanbir Singh, Ibrahim Waheed
